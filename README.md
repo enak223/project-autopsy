@@ -28,14 +28,15 @@ Velociraptor server ◄── SSH forced-command key ── n8n "Autopsy - Colle
 ## ✨ Features
 - [x] Velociraptor server + enrolled Linux agent
 - [x] Wazuh-triggered collections (Tripwire rules 101002 / 101004 → Velociraptor), validated end to end
-- [ ] Butter-specific hunt artifacts (local accounts, shell history)
+- [x] Rule-specific artifacts: 101002 → `Linux.Sys.Users`, 101004 → `Linux.Sys.BashHistory` (verified Dec 7, 2026)
+- [ ] History-file metadata (size, change time, symlink target) to prove T1070.003 wiping
 - [ ] AI-generated forensic reports
 
 ## 🗺️ Roadmap
 | Version | Milestone | Status |
 |---------|-----------|--------|
 | v0.1 | Velociraptor server up, GUI reachable, agent enrolled | ✅ Complete |
-| v0.2 | Wazuh alert → hunt trigger | 🔄 In progress: trigger live (see [case study](docs/CASE_STUDY_wazuh_trigger.md)); butter-specific artifacts next |
+| v0.2 | Wazuh alert → hunt trigger | 🔄 In progress: trigger live and rule-specific artifacts verified (see [case study](docs/CASE_STUDY_wazuh_trigger.md)); history-file metadata next |
 
 ## 📁 Project Structure
 ```
@@ -64,9 +65,11 @@ The API calls that work so far are in [`scripts/velociraptor_api_reference.sh`](
 | Artifact | ATT&CK | What it shows |
 |---|---|---|
 | `Linux.Sys.Users` | T1136.001 | Accounts from `/etc/passwd`: UID/GID 0 or `/root`-homed accounts stand out |
-| `Linux.Sys.BashHistory` | T1070.003 | Shell history files, plus `*rc` / `*_profile` files for history tampering |
+| `Linux.Sys.BashHistory` | T1070.003 | Lines from shell history files (`/{root,home/*}/.*_history`, the artifact's default). The bridge passes no parameters, so `*rc` / `*_profile` files are **not** searched |
 
-`Linux.Sys.Users` was verified through the full n8n → SSH → Velociraptor path on Dec 7, 2026.
+The n8n SSH node picks the artifact from the alert's rule ID: **101002 → `Linux.Sys.Users`**, **101004 → `Linux.Sys.BashHistory`**, anything else → `Generic.Client.Info`. Both mappings were verified end to end on Dec 7, 2026, from a real Wazuh alert to a finished Velociraptor collection (see the [case study](docs/CASE_STUDY_wazuh_trigger.md#rule--artifact-2026-12-07)).
+
+**Known limitation:** `Linux.Sys.BashHistory` returns history *lines*, so a wiped (empty) history file, or one symlinked to `/dev/null` as in the butter case, produces **zero rows**. Proving T1070.003 needs the files' size, change time and symlink target; that is the next artifact.
 
 ## 🧪 Validation Case Study
 Validation target: re-investigate the Tripwire "butter" incident

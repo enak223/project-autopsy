@@ -58,9 +58,31 @@ Also checked and safe: a wrong password and the old user both get HTTP 403 witho
 
 The test account was deleted afterwards.
 
+## Rule → artifact (2026-12-07)
+The n8n SSH node now sends the artifact that matches the alert (published workflow version `ef44eeda`):
+```
+{{ ({"ubuntu-webserver":"C.3c3bbb15ad3ee0d4"})[$json.body?.agent?.name] || "UNMAPPED" }} {{ ({"101002":"Linux.Sys.Users","101004":"Linux.Sys.BashHistory"})[$json.body?.rule?.id] || "Generic.Client.Info" }}
+```
+The forced-command wrapper still checks both words against its allow-list, so n8n cannot ask for anything else.
+Note that n8n 2.x needs **Publish** after **Save**: the first attempt was saved but not published, and the live
+version still sent `Generic.Client.Info` (caught by comparing the draft and the published version in n8n's database).
+
+| Test (UTC) | Trigger | n8n run | Velociraptor flow | Result |
+|---|---|---|---|---|
+| 18:34:27 | `useradd autopsy_e2e_test` → 101002 | 11262, success | `F.DCBFODVPHF9OQ` `Linux.Sys.Users` | `autopsy_e2e_test` (UID 1007) listed next to `root` (UID 0) |
+| 19:01:11 | `cat /dev/null > ~/.bash_history` → 101004 | 11277, success | `F.DCBG4UKKA504G` `Linux.Sys.BashHistory` | `FINISHED` 19:01:14, **0 rows** |
+
+**Finding:** the 101004 collection worked but found nothing, because `Linux.Sys.BashHistory` returns history
+*lines* and the wiped file has none. The butter technique (`.bash_history` → `/dev/null`) would also return
+zero rows. To show that history was wiped, Autopsy needs the history files' **size, change time and symlink
+target**. The wrapper passes no parameters, so the plan is a small custom artifact with its glob built in,
+added to the allow-list.
+
+Cleanup: the test account was deleted, and the wiped history was restored from a backup with a Python file
+copy (not one of the programs 101004 watches, so no second collection).
+
 ## Open items
-- The trigger collects `Generic.Client.Info`. The v0.2 goal is butter-specific artifacts (local accounts,
-  shell history); that is the next step.
+- History-file metadata artifact for T1070.003 (see above).
 - The secret is read before the script's `try:` block, so a missing or unreadable secret file would crash
   the script without a log line. Low risk (the file is checked above) but worth moving inside `try:`.
 - Until #2732 is fixed upstream, any future `ossec.conf` change needs the same manual copy.
