@@ -9,7 +9,14 @@ affected endpoint, collects forensic artifacts, and uses Claude to analyze
 findings and produce an investigation report.
 
 ## 🏗️ Architecture
-*(diagram coming in v0.2 — Wazuh alert → n8n → Velociraptor hunt → Claude analysis)*
+```
+ubuntu-webserver ──auditd──► Wazuh manager ── rule 101002 / 101004 ──► custom-autopsy (integratord)
+                                                                            │ POST alert JSON (Basic Auth)
+                                                                            ▼
+Velociraptor server ◄── SSH forced-command key ── n8n "Autopsy - Collection Trigger"
+        │
+        └─► collection on the client (ubuntu-webserver)        Claude analysis: planned
+```
 
 ## 🧰 Tech Stack
 - Velociraptor 0.77.1 (endpoint forensics / hunting)
@@ -19,15 +26,16 @@ findings and produce an investigation report.
 - Ubuntu Server / VMware homelab
 
 ## ✨ Features
-- [ ] Velociraptor server + enrolled Linux agent
-- [ ] Wazuh-triggered automated hunts
+- [x] Velociraptor server + enrolled Linux agent
+- [x] Wazuh-triggered collections (Tripwire rules 101002 / 101004 → Velociraptor), validated end to end
+- [ ] Butter-specific hunt artifacts (local accounts, shell history)
 - [ ] AI-generated forensic reports
 
 ## 🗺️ Roadmap
 | Version | Milestone | Status |
 |---------|-----------|--------|
 | v0.1 | Velociraptor server up, GUI reachable, agent enrolled | ✅ Complete |
-| v0.2 | Wazuh alert → hunt trigger | ⏳ Planned |
+| v0.2 | Wazuh alert → hunt trigger | 🔄 In progress: trigger live (see [case study](docs/CASE_STUDY_wazuh_trigger.md)); butter-specific artifacts next |
 
 ## 📁 Project Structure
 ```
@@ -36,9 +44,13 @@ project-autopsy/
 ├── LICENSE
 ├── docs/
 │   ├── CASE_STUDY_client_connectivity.md   # Debugging a silent Velociraptor client enrollment failure
-│   └── CASE_STUDY_n8n_ssh_pipeline.md      # n8n → Velociraptor via a least-privilege SSH bridge
+│   ├── CASE_STUDY_n8n_ssh_pipeline.md      # n8n → Velociraptor via a least-privilege SSH bridge
+│   └── CASE_STUDY_wazuh_trigger.md         # v0.2: Wazuh alert → n8n → Velociraptor, end to end
 └── scripts/
-    └── velociraptor_api_reference.sh       # Proven pyvelociraptor calls: list clients, collect, read results
+    ├── velociraptor_api_reference.sh       # Proven pyvelociraptor calls: list clients, collect, read results
+    └── wazuh/
+        ├── custom-autopsy                  # Wazuh integration script (reads its secret from a file)
+        └── integration-block.xml           # ossec.conf <integration> block (rules 101002, 101004)
 ```
 
 ## ⚙️ Setup & Installation
@@ -64,7 +76,7 @@ artifacts instead of live detection.
 VMware VMs on an isolated 192.168.248.0/24 network. The Velociraptor API listens on 127.0.0.1 only; n8n reaches it through the SSH bridge described in the case study.
 
 ## 🔐 Security Notes
-Lab-only credentials; self-signed certs; isolated network.
+Lab-only credentials; self-signed certs; isolated network. The Wazuh → n8n webhook uses its own user and password: the password is kept in a root-only file and a `root:wazuh 640` secret file in the manager, never in the script or this repo.
 
 ## 👤 Author
 Eliezer Fuentes — [GitHub](https://github.com/enak223) · [LinkedIn](https://www.linkedin.com/in/eliezerfuentes)

@@ -1,0 +1,8 @@
+<!-- Added to the manager's ossec.conf (host file config/wazuh_cluster/wazuh_manager.conf). -->
+<!-- Only the two "butter" techniques start a forensic collection. -->
+<integration>
+  <name>custom-autopsy</name>
+  <hook_url>http://172.19.0.1:5678/webhook/wazuh-alert</hook_url>
+  <rule_id>101002,101004</rule_id>
+  <alert_format>json</alert_format>
+</integration>
