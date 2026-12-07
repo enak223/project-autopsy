@@ -1,0 +1,16 @@
+#!/var/ossec/framework/python/bin/python3
+import sys, json, requests, datetime
+LOG="/var/ossec/logs/integrations.log"
+def log(m):
+    open(LOG,"a").write(datetime.datetime.now().isoformat()+" autopsy: "+m+"\n")
+alert_file=sys.argv[1]; hook_url=sys.argv[3]
+AUTH_USER="autopsy-webhook"; AUTH_PASS=open('/var/ossec/integrations/custom-autopsy.secret').read().strip()
+try:
+    alert=json.load(open(alert_file))
+    rid=alert.get("rule",{}).get("id"); lvl=alert.get("rule",{}).get("level")
+    log("FIRED rule=%s level=%s -> %s" % (rid,lvl,hook_url))
+    r=requests.post(hook_url,json=alert,auth=(AUTH_USER,AUTH_PASS),timeout=10)
+    log("RESPONSE status=%s body=%s" % (r.status_code, r.text[:200]))
+except Exception as e:
+    log("ERROR %s" % e)
+sys.exit(0)
