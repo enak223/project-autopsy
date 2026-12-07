@@ -19,7 +19,7 @@ Velociraptor server ◄── SSH forced-command key ── n8n "Autopsy - Colle
 ```
 
 ## 🧰 Tech Stack
-- Velociraptor 0.77.1 (endpoint forensics / hunting)
+- Velociraptor 0.77.4 (endpoint forensics / hunting)
 - Wazuh (detection & alerting)
 - n8n (orchestration)
 - Claude API (AI triage & reporting)
@@ -102,6 +102,11 @@ it can only collect `Generic.Client.Info`, `Linux.Sys.Users`, `Linux.Sys.BashHis
 enrolled client. Anything else is rejected and logged to syslog (tag `autopsy-wrapper`), so a stolen key
 can't run arbitrary artifacts. [`trigger_collection.sh`](scripts/trigger_collection.sh) also validates the
 client ID and artifact name before building its VQL query, which blocks VQL injection through the quotes.
+
+Server and client run Velociraptor **0.77.4** (upgraded 2026-12-07 from 0.77.1, which is affected by the CVEs fixed in
+0.77.2 and 0.77.3; see the [Velociraptor security advisories](https://docs.velociraptor.app/announcements/advisories/)).
+The release binaries were checked against the Velociraptor Team GPG key (`0572F28B4EF19A043F4CBBE0B22A7FB19CB6CFA1`)
+before install, and the n8n API path was re-tested afterwards (flow `F.DCBHHO96LOKGI`, FINISHED).
 
 ## 👤 Author
 Eliezer Fuentes — [GitHub](https://github.com/enak223) · [LinkedIn](https://www.linkedin.com/in/eliezerfuentes)
