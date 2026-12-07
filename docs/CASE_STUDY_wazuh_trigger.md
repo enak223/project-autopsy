@@ -81,8 +81,36 @@ added to the allow-list.
 Cleanup: the test account was deleted, and the wiped history was restored from a backup with a Python file
 copy (not one of the programs 101004 watches, so no second collection).
 
+## History-file metadata (2026-12-07)
+To close that gap, [`Custom.Autopsy.HistoryFiles`](../artifacts/Custom.Autopsy.HistoryFiles.yaml) lists the
+history files themselves. `glob(..., nosymlink=TRUE)` is essential: by default `glob()` follows symlinks, so a
+`/dev/null` link would just look empty. A first standalone test (`velociraptor query`, v0.77.1) confirmed the fields:
+
+| Test file | `Size` | `IsLink` | `Data.Link` |
+|---|---|---|---|
+| normal history | 7 | false | — |
+| emptied history | 0 | false | — |
+| link to `/dev/null` | 9 (length of the text `/dev/null`) | true | `/dev/null` |
+
+The artifact has three sources: **Files** (size, `Mtime`, `Ctime`, `IsLink`, `LinkTarget`, `Finding` =
+`EMPTY` / `SYMLINK` / `has content`), **RcTampering** (`*rc` lines that disable history, such as the
+`set +o history` injected in the butter case) and **Lines** (the history lines). It was tested standalone against
+throwaway files (all four cases matched), added to the server in the GUI as admin (the `n8n-autopsy` API user has no
+artifact-write permission, by design), added to the wrapper's allow-list, and mapped to rule 101004 in n8n
+(published version `ff852089`).
+
+**End to end, 2026-12-07 (UTC):** `cat /dev/null > ~/.bash_history` at 19:45:32 → 101004 FIRED 19:45:34 → n8n run
+11302 (`Custom.Autopsy.HistoryFiles`) → flow `F.DCBGPNHRRK8DO`, FINISHED:
+
+| File | Size | Mtime (UTC) | Finding |
+|---|---|---|---|
+| `/home/u-webserver/.bash_history` | 0 | 2026-12-07 19:45:32.22 | **EMPTY** (the test, to the second) |
+| `/root/.bash_history` | 0 | 2026-06-21 11:46:08 | **EMPTY** (since the butter clean-up, when the `/dev/null` link was replaced) |
+
+RcTampering returned nothing, which confirms the `set +o history` line removed from `/root/.bashrc` on June 21 is
+still gone. The wiped history was restored from a backup afterwards.
+
 ## Open items
-- History-file metadata artifact for T1070.003 (see above).
 - The secret is read before the script's `try:` block, so a missing or unreadable secret file would crash
   the script without a log line. Low risk (the file is checked above) but worth moving inside `try:`.
 - Until #2732 is fixed upstream, any future `ossec.conf` change needs the same manual copy.
