@@ -47,6 +47,8 @@ project-autopsy/
 │   ├── CASE_STUDY_n8n_ssh_pipeline.md      # n8n → Velociraptor via a least-privilege SSH bridge
 │   └── CASE_STUDY_wazuh_trigger.md         # v0.2: Wazuh alert → n8n → Velociraptor, end to end
 └── scripts/
+    ├── ssh_forced_command.sh               # Forced command for n8n's SSH key: client + artifact allowlist
+    ├── trigger_collection.sh               # Schedules the collection via pyvelociraptor; validates its inputs
     ├── velociraptor_api_reference.sh       # Proven pyvelociraptor calls: list clients, collect, read results
     └── wazuh/
         ├── custom-autopsy                  # Wazuh integration script (reads its secret from a file)
@@ -57,12 +59,23 @@ project-autopsy/
 *(v0.1 docs coming)*
 
 ## 🔬 Hunt Artifacts & VQL
-The API calls that work so far are in [`scripts/velociraptor_api_reference.sh`](scripts/velociraptor_api_reference.sh): list enrolled clients, schedule a `Generic.Client.Info` collection, and read its results. Hunt artifacts for the validation case (new local accounts, cleared logs) are planned for **v0.2**, alongside the Wazuh alert → hunt trigger.
+The API calls that work so far are in [`scripts/velociraptor_api_reference.sh`](scripts/velociraptor_api_reference.sh): list enrolled clients, schedule a `Generic.Client.Info` collection, and read its results. For the validation case, the bridge now also allows two built-in artifacts:
+
+| Artifact | ATT&CK | What it shows |
+|---|---|---|
+| `Linux.Sys.Users` | T1136.001 | Accounts from `/etc/passwd`: UID/GID 0 or `/root`-homed accounts stand out |
+| `Linux.Sys.BashHistory` | T1070.003 | Shell history files, plus `*rc` / `*_profile` files for history tampering |
+
+`Linux.Sys.Users` was verified through the full n8n → SSH → Velociraptor path on Dec 7, 2026.
 
 ## 🧪 Validation Case Study
 Validation target: re-investigate the Tripwire "butter" incident
 (T1136.001 account creation + T1070.003 log clearing) using forensic
 artifacts instead of live detection.
+
+The original accounts no longer exist: they were created by Atomic Red Team tests and removed by an
+ART cleanup run on July 4, 2026 (see the [Tripwire case study](https://github.com/enak223/project-tripwire/blob/main/CASE_STUDY_butter.md)).
+The validation will recreate them in a controlled test, with cleanup verified afterwards.
 
 ## 🤖 AI Triage Agent
 🚧 Planned after v0.2. Claude will receive the collected artifacts and write the investigation report: what happened, the evidence for it, and recommended response.
@@ -77,6 +90,12 @@ VMware VMs on an isolated 192.168.248.0/24 network. The Velociraptor API listens
 
 ## 🔐 Security Notes
 Lab-only credentials; self-signed certs; isolated network. The Wazuh → n8n webhook uses its own user and password: the password is kept in a root-only file and a `root:wazuh 640` secret file in the manager, never in the script or this repo.
+
+The n8n → Velociraptor SSH key is restricted by a forced command ([`ssh_forced_command.sh`](scripts/ssh_forced_command.sh)):
+it can only collect `Generic.Client.Info`, `Linux.Sys.Users` or `Linux.Sys.BashHistory`, from the one
+enrolled client. Anything else is rejected and logged to syslog (tag `autopsy-wrapper`), so a stolen key
+can't run arbitrary artifacts. [`trigger_collection.sh`](scripts/trigger_collection.sh) also validates the
+client ID and artifact name before building its VQL query, which blocks VQL injection through the quotes.
 
 ## 👤 Author
 Eliezer Fuentes — [GitHub](https://github.com/enak223) · [LinkedIn](https://www.linkedin.com/in/eliezerfuentes)
