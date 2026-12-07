@@ -1,0 +1,32 @@
+name: Custom.Autopsy.HistoryFiles
+author: Eliezer Fuentes (Project Autopsy)
+description: |
+  T1070.003 evidence for Project Autopsy. Reports shell history files by
+  metadata (size, change times, symlink target), so a wiped or
+  /dev/null-linked history is visible even though it has no lines.
+  Also searches shell rc files for history-disabling settings, and
+  returns the history lines themselves.
+type: CLIENT
+precondition: SELECT OS From info() WHERE OS = 'linux'
+parameters:
+  - name: HistoryGlob
+    default: /{root,home/*}/.*_history
+  - name: RcGlob
+    default: /{root,home/*}/.*rc
+  - name: RcRegex
+    type: regex
+    default: 'set \+o history|HISTFILE=/dev/null|unset HISTFILE|HISTSIZE=0|HISTFILESIZE=0'
+sources:
+  - name: Files
+    query: |
+      SELECT OSPath, Size, Mtime, Ctime, IsLink,
+             Data.Link AS LinkTarget,
+             if(condition=IsLink, then="SYMLINK",
+                else=if(condition=Size = 0, then="EMPTY", else="has content")) AS Finding
+      FROM glob(globs=HistoryGlob, nosymlink=TRUE)
+  - name: RcTampering
+    query: |
+      SELECT * FROM Artifact.Linux.Sys.BashHistory(TargetGlob=RcGlob, SearchRegex=RcRegex)
+  - name: Lines
+    query: |
+      SELECT * FROM Artifact.Linux.Sys.BashHistory(TargetGlob=HistoryGlob)

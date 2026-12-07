@@ -8,7 +8,7 @@ read -r CLIENT_ID ARTIFACT EXTRA <<< "$RAW" || true
 
 # Least privilege: this key may only collect these artifacts from this client.
 ALLOWED_CLIENT="C.3c3bbb15ad3ee0d4"
-ALLOWED_ARTIFACTS=" Generic.Client.Info Linux.Sys.Users Linux.Sys.BashHistory "
+ALLOWED_ARTIFACTS=" Generic.Client.Info Linux.Sys.Users Linux.Sys.BashHistory Custom.Autopsy.HistoryFiles "
 
 reject() {
   logger -t autopsy-wrapper "REJECTED: $1 (client='${CLIENT_ID:-}' artifact='${ARTIFACT:-}')"
